@@ -1,0 +1,6 @@
+{
+  "name": "Монитор тендеров Госзакупки РБ",
+  "description": "Минималистичный просмотр первых 20 тендеров с goszakupki.by с фильтрацией и карточкой закупки.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
