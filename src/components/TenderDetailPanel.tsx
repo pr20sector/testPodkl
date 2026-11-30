@@ -1,8 +1,10 @@
-import { ExternalLink, FileText, X } from 'lucide-react';
-import type { TenderDetail, TenderSummary } from '../types/tender';
+import { ExternalLink, FileText, FileUp, X } from 'lucide-react';
+import { useState } from 'react';
+import type { PlatformId, TenderDetail, TenderSummary } from '../types/tender';
 import { HighlightText } from './HighlightText';
 
 interface TenderDetailPanelProps {
+  platform: PlatformId;
   tender: TenderSummary;
   detail: TenderDetail | null;
   loading: boolean;
@@ -10,13 +12,21 @@ interface TenderDetailPanelProps {
   highlightQuery?: string;
   onClose: () => void;
   onRetry: () => void;
+  onImportHtml?: (html: string) => Promise<void>;
 }
 
 function isSafeExternalUrl(url: string): boolean {
-  return url.startsWith('https://goszakupki.by/');
+  return (
+    url.startsWith('https://goszakupki.by/') ||
+    url.startsWith('https://icetrade.by/') ||
+    url.startsWith('https://gias.by/') ||
+    url.startsWith('https://www.ahstep.ru/') ||
+    url.startsWith('https://ahstep.ru/')
+  );
 }
 
 export function TenderDetailPanel({
+  platform,
   tender,
   detail,
   loading,
@@ -24,8 +34,27 @@ export function TenderDetailPanel({
   highlightQuery,
   onClose,
   onRetry,
+  onImportHtml,
 }: TenderDetailPanelProps) {
-  const safeTenderUrl = isSafeExternalUrl(tender.url) ? tender.url : 'https://goszakupki.by/tenders/posted';
+  const [importing, setImporting] = useState(false);
+  const [importErr, setImportErr] = useState<string | null>(null);
+  const fallbackUrl =
+    platform === 'icetrade'
+      ? 'https://icetrade.by/search/auctions'
+      : platform === 'gias'
+        ? 'https://gias.by/gias/#/purchase/current'
+        : platform === 'ahstep'
+          ? 'https://www.ahstep.ru/tender?status=1&page=1'
+          : 'https://goszakupki.by/tenders/posted';
+  const safeTenderUrl = isSafeExternalUrl(tender.url) ? tender.url : fallbackUrl;
+  const domainLabel =
+    platform === 'icetrade'
+      ? 'icetrade.by'
+      : platform === 'gias'
+        ? 'gias.by'
+        : platform === 'ahstep'
+          ? 'ahstep.ru'
+          : 'goszakupki.by';
 
   return (
     <aside
@@ -60,7 +89,7 @@ export function TenderDetailPanel({
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-white bg-slate-900 hover:bg-slate-800 rounded-md transition-colors whitespace-nowrap shrink-0"
         >
-          <span>Открыть на goszakupki.by</span>
+          <span>Открыть на {domainLabel}</span>
           <ExternalLink className="w-3.5 h-3.5" />
         </a>
         <span className="text-xs font-mono text-slate-500 truncate max-w-full" title={safeTenderUrl}>
@@ -107,7 +136,7 @@ export function TenderDetailPanel({
           )}
 
           {!loading && error && (
-            <div className="border border-amber-200 bg-amber-50 text-amber-900 rounded-md p-3.5 text-xs leading-relaxed space-y-1.5">
+            <div className="border border-amber-200 bg-amber-50 text-amber-900 rounded-md p-3.5 text-xs leading-relaxed space-y-2">
               <div>{error.message}</div>
               {(error.code || error.details) && (
                 <div className="font-mono text-[11px] text-amber-800 break-words pt-1 border-t border-amber-200/70">
@@ -116,6 +145,43 @@ export function TenderDetailPanel({
                 </div>
               )}
               <div>Используйте прямую ссылку выше для просмотра на сайте.</div>
+              {onImportHtml &&
+                (error.code === 'HTTP_403' ||
+                  error.code === 'BOT_VERIFICATION' ||
+                  error.code === 'AUTH_REQUIRED' ||
+                  error.code === 'SPA_BROWSER_REQUIRED') && (
+                  <div className="pt-1.5 border-t border-amber-200/70 flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-800 bg-white border border-amber-300 hover:bg-amber-100/40 rounded cursor-pointer transition-colors">
+                      <FileUp className="w-3.5 h-3.5" />
+                      <span>{importing ? 'Разбор...' : 'Загрузить .html карточки'}</span>
+                      <input
+                        type="file"
+                        accept=".html,.htm,text/html"
+                        disabled={importing}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) {
+                            return;
+                          }
+                          setImporting(true);
+                          setImportErr(null);
+                          void file
+                            .text()
+                            .then((txt) => onImportHtml(txt))
+                            .catch((err: unknown) => {
+                              setImportErr(
+                                err instanceof Error ? err.message : 'Ошибка разбора HTML',
+                              );
+                            })
+                            .finally(() => setImporting(false));
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    {importErr && <span className="text-red-700">{importErr}</span>}
+                  </div>
+                )}
             </div>
           )}
 

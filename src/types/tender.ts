@@ -1,3 +1,5 @@
+export type PlatformId = 'goszakupki' | 'icetrade' | 'gias' | 'ahstep';
+
 export interface TenderColumn {
   label: string;
   value: string;
@@ -33,6 +35,7 @@ export interface TenderDocument {
 }
 
 export interface TenderDetail {
+  platform: PlatformId;
   url: string;
   title: string;
   subtitle?: string;
@@ -65,6 +68,8 @@ export interface TenderSearchParams {
   region?: string;
   appeal?: string;
   funds?: string;
+  okrb?: string;
+  period?: string;
 }
 
 export interface TendersDebugInfo {
@@ -80,6 +85,7 @@ export interface TendersDebugInfo {
 }
 
 export interface TendersResponse {
+  platform: PlatformId;
   items: TenderSummary[];
   requestUrl: string;
   totalHint: string;
